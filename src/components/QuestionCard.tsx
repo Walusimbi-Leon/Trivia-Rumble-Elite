@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { CurrentSlotInfo } from '../types';
 import { TriviaChallenge3DWidget } from '../trivia-challenge-3d-widget/TriviaChallenge3DWidget';
 import { applyTriviaChallenge3DSize } from '../trivia-challenge-3d-widget/trivia-challenge-sizing.js';
 import { ZoomControls3DWidget } from '../zoom-controls-3d-widget/ZoomControls3DWidget';
 import { applyZoomControls3DSize } from '../zoom-controls-3d-widget/zoom-controls-sizing.js';
+import { TriviaResult3DWidget } from '../trivia-result-3d-widget/TriviaResult3DWidget';
+import { applyTriviaResult3DSize } from '../trivia-result-3d-widget/trivia-result-sizing.js';
 import type { TriviaChallenge3DController } from '../trivia-challenge-3d-widget/trivia-challenge-3d';
+import type { TriviaResultStatus } from '../trivia-result-3d-widget/trivia-result-3d';
 
 interface QuestionCardProps {
   slotInfo: CurrentSlotInfo;
@@ -41,6 +44,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const stageWrapperRef = useRef<HTMLDivElement | null>(null);
   const slotContainerRef = useRef<HTMLDivElement | null>(null);
   const zoomSlotRef = useRef<HTMLDivElement | null>(null);
+  const resultSlotRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<TriviaChallenge3DController | null>(null);
   const timeUpFiredRef = useRef(false);
   const onTimeUpRef = useRef(onTimeUp);
@@ -54,6 +58,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [zoomWebglLost, setZoomWebglLost] = useState(false);
+  const [resultWebglLost, setResultWebglLost] = useState(false);
   const [fallbackRemainingSecs, setFallbackRemainingSecs] = useState(() =>
     Math.max(0, Math.ceil((slotInfo.slotEnd - (Date.now() + clockOffset)) / 1000))
   );
@@ -64,17 +69,22 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   );
   const maxTimerSeconds = Math.max(1, totalDurationMs / 1000);
 
-  // Sync both 3D monitor and 3D zoom controls responsively using their dedicated sizing helpers
+  // Sync 3D monitor, 3D result popup, and 3D zoom controls responsively using their dedicated sizing helpers
   useEffect(() => {
     const wrapper = stageWrapperRef.current;
     if (!wrapper) return;
 
     const updateSizes = () => {
       const availW = Math.max(240, Math.floor(wrapper.clientWidth));
+      const monW = Math.min(availW, 760);
+      const monH = Math.max(210, Math.round(monW * 0.625));
       if (slotContainerRef.current) {
-        const monW = Math.min(availW, 760);
-        const monH = Math.max(210, Math.round(monW * 0.625));
         applyTriviaChallenge3DSize(slotContainerRef.current, { width: monW, height: monH });
+      }
+      if (resultSlotRef.current) {
+        const resW = Math.round(Math.min(264, Math.max(196, monW * 0.38)));
+        const resH = Math.max(124, Math.round(resW * 0.65));
+        applyTriviaResult3DSize(resultSlotRef.current, { width: resW, height: resH });
       }
       if (zoomSlotRef.current) {
         const zoomW = Math.min(availW, 196);
@@ -157,6 +167,14 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   }, []);
 
   const letters = ['A', 'B', 'C', 'D'];
+  const isCorrectAnswer = myAnswer === question.correctAnswer;
+  const isTimeoutAnswer = myAnswer === -1;
+  const resultStatus: TriviaResultStatus = isCorrectAnswer
+    ? 'correct'
+    : isTimeoutAnswer
+    ? 'timeout'
+    : 'wrong';
+  const correctAnswerText = question.options[question.correctAnswer] || '...';
 
   return (
     <div className="flex flex-col gap-3 w-full">
@@ -178,39 +196,84 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </span>
       </div>
 
-      {/* 3D Trivia Challenge Monitor (Locked to Float motion; scroll/pinch zoom enabled; rotation locked) */}
+      {/* 3D Trivia Challenge Monitor + Compact 3D Result Pop-Up */}
       <div ref={stageWrapperRef} className="w-full flex flex-col items-center gap-2.5">
         {!webglUnavailable ? (
-          <div
-            ref={slotContainerRef}
-            className="rounded-2xl overflow-hidden border border-[#38bdf8]/20 bg-[#060918]/70 shadow-[0_18px_50px_rgba(6,10,30,0.65)]"
-            style={{ width: '100%', height: '420px' }}
-          >
-            <TriviaChallenge3DWidget
-              question={question.question}
-              options={question.options}
-              correctIndex={question.correctAnswer}
-              selectedOption={myAnswer}
-              timerSeconds={initialRemainingSeconds}
-              maxTimerSeconds={maxTimerSeconds}
-              timerRunning={false}
-              locked={hasAnswered}
-              motionMode="float"
-              background="transparent"
-              showStudioFloor={false}
-              enableOrbit={true}
-              enableRotate={false}
-              enableSoundFeedback={!introActive}
-              onSelectOption={handleWidgetSelect}
-              onContextLost={(lost) => {
-                setWebglUnavailable(lost);
-                if (lost) onReadyRef.current?.();
-              }}
-              onControllerReady={(ctrl) => {
-                controllerRef.current = ctrl;
-                requestAnimationFrame(() => onReadyRef.current?.());
-              }}
-            />
+          <div className="relative flex items-center justify-center">
+            <div
+              ref={slotContainerRef}
+              className="rounded-2xl overflow-hidden border border-[#38bdf8]/20 bg-[#060918]/70 shadow-[0_18px_50px_rgba(6,10,30,0.65)]"
+              style={{ width: '100%', height: '420px' }}
+            >
+              <TriviaChallenge3DWidget
+                question={question.question}
+                options={question.options}
+                correctIndex={question.correctAnswer}
+                selectedOption={myAnswer}
+                timerSeconds={initialRemainingSeconds}
+                maxTimerSeconds={maxTimerSeconds}
+                timerRunning={false}
+                locked={hasAnswered}
+                motionMode="float"
+                background="transparent"
+                showStudioFloor={false}
+                enableOrbit={true}
+                enableRotate={false}
+                enableSoundFeedback={!introActive}
+                onSelectOption={handleWidgetSelect}
+                onContextLost={(lost) => {
+                  setWebglUnavailable(lost);
+                  if (lost) onReadyRef.current?.();
+                }}
+                onControllerReady={(ctrl) => {
+                  controllerRef.current = ctrl;
+                  requestAnimationFrame(() => onReadyRef.current?.());
+                }}
+              />
+            </div>
+
+            {/* Compact 3D Result Plaque popping up from the 3D Trivia Monitor */}
+            {!resultWebglLost && (
+              <div
+                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+                aria-hidden={!revealed}
+              >
+                <div
+                  ref={resultSlotRef}
+                  className={`pointer-events-none transition-opacity duration-150 drop-shadow-[0_14px_28px_rgba(0,0,0,0.6)] ${
+                    revealed ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  style={{ width: '264px', height: '172px' }}
+                >
+                  <TriviaResult3DWidget
+                    status={resultStatus}
+                    isCorrect={isCorrectAnswer}
+                    isTimeout={isTimeoutAnswer}
+                    points={lastGain}
+                    pointsLabel="Points"
+                    correctAnswer={correctAnswerText}
+                    incorrectPrefix="Incorrect! Correct answer:"
+                    timeoutPrefix="Time's Up! Correct Answer Was:"
+                    subCaption={
+                      isCorrectAnswer
+                        ? 'Score added to your round total'
+                        : isTimeoutAnswer
+                        ? 'Next question incoming'
+                        : 'Better luck next round'
+                    }
+                    resultKey={`${slotInfo.slot}-${myAnswer}-${revealed}`}
+                    visible={revealed}
+                    entranceMotion="popOut"
+                    speed={1.0}
+                    background="transparent"
+                    showStudioFloor={false}
+                    enableOrbit={false}
+                    enableSoundFeedback={!introActive && revealed}
+                    onContextLost={(lost) => setResultWebglLost(lost)}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           /* Graceful 2D Fallback if WebGL context is unavailable */
@@ -250,29 +313,31 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           </div>
         )}
 
-        {/* Answer Outcome Feedback Banner */}
-        {revealed && (
+        {/* Graceful 2D Outcome Banner ONLY when 3D WebGL is unavailable */}
+        {revealed && (webglUnavailable || resultWebglLost) && (
           <div
             className={`w-full p-3 sm:p-3.5 rounded-xl text-center font-bold text-sm border transition-all ${
-              myAnswer === question.correctAnswer
+              isCorrectAnswer
                 ? 'bg-[#2ecc71]/15 border-[#2ecc71]/70 text-[#6ee7b7]'
+                : isTimeoutAnswer
+                ? 'bg-[#f59e0b]/15 border-[#fbbf24]/70 text-[#fde68a]'
                 : 'bg-[#ff4d6d]/15 border-[#ff4d6d]/70 text-[#fda4af]'
             }`}
           >
-            {myAnswer === question.correctAnswer ? (
+            {isCorrectAnswer ? (
               <span className="tabular-nums">Correct! +{lastGain} points</span>
-            ) : myAnswer === -1 ? (
+            ) : isTimeoutAnswer ? (
               <span>
-                Time&apos;s up! Correct answer:{' '}
-                <strong className="text-white underline decoration-[#38bdf8]">
-                  {question.options[question.correctAnswer]}
+                Time&apos;s Up! Correct Answer Was:{' '}
+                <strong className="text-white underline decoration-[#fbbf24]">
+                  {correctAnswerText}
                 </strong>
               </span>
             ) : (
               <span>
                 Incorrect! Correct answer:{' '}
                 <strong className="text-white underline decoration-[#38bdf8]">
-                  {question.options[question.correctAnswer]}
+                  {correctAnswerText}
                 </strong>
               </span>
             )}
