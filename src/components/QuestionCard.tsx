@@ -224,6 +224,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     ? 'timeout'
     : 'wrong';
   const correctAnswerText = question.options[question.correctAnswer] || '...';
+  const displayCategory = question.category ? question.category.split(":")[0].trim() : "";
   const answeredLabel = `${answeredCount}/${Math.max(1, liveCount)} Answered`;
 
   return (
@@ -258,16 +259,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             </span>
           )}
 
-          {question.category ? (
+          {displayCategory ? (
             !catWebglLost ? (
               <div
                 ref={catSlotRef}
                 className="pointer-events-none select-none overflow-hidden shrink-0 bg-transparent"
                 style={{ width: '264px', height: '40px' }}
-                aria-label={question.category}
+                aria-label={displayCategory}
               >
                 <HistoryWord3DWidget
-                  word={question.category}
+                  word={displayCategory}
                   motionMode="nebula"
                   speed={1.0}
                   intensity={1.0}
@@ -281,7 +282,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               </div>
             ) : (
               <span className="text-[#9aa0c0] text-xs sm:text-sm font-semibold truncate">
-                {question.category}
+                {displayCategory}
               </span>
             )
           ) : null}

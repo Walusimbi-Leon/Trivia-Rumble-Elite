@@ -665,7 +665,7 @@ export default function App() {
 
       {/* Main Game Container */}
       <main className="flex-1 w-full max-w-[1100px] mx-auto px-4 py-4 md:py-6">
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_290px] gap-4 md:gap-6 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_320px] gap-4 md:gap-6 items-start">
           {/* Main Column: Trivia Arena */}
           <div className="min-w-0">
             {!loading && currentSlotInfo ? (

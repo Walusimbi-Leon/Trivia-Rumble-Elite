@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import helvetikerBold from 'three/examples/fonts/helvetiker_bold.typeface.json';
+
+const UNIFIED_3D_FONT = new FontLoader().parse(helvetikerBold);
 
 const _vec2 = new THREE.Vector2();
 const _targetScale = new THREE.Vector3();
@@ -32,14 +36,78 @@ function centerXAlignZ(geo) {
   return geo.boundingBox.max.z;
 }
 
-function makeCurveTube(pts, radius, closed = false, tubularSegments = 36) {
+function makeCurveTube(pts, radius, closed = false, tubularSegments = 36, tension = 0.08) {
   const curve = new THREE.CatmullRomCurve3(
     pts.map((p) => new THREE.Vector3(p[0], p[1], 0)),
     closed,
     'catmullrom',
-    0.35,
+    tension,
   );
   return new THREE.TubeGeometry(curve, tubularSegments, radius, 8, closed);
+}
+
+function dedupeContourPoints(pts, minDist = 0.008) {
+  const out = [];
+  for (const pt of pts) {
+    if (
+      out.length === 0 ||
+      Math.hypot(pt.x - out[out.length - 1][0], pt.y - out[out.length - 1][1]) >= minDist
+    ) {
+      out.push([pt.x, pt.y]);
+    }
+  }
+  if (
+    out.length > 1 &&
+    Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < minDist
+  ) {
+    out.pop();
+  }
+  return out;
+}
+
+function buildUnifiedGlyphDef(char) {
+  const shapes = UNIFIED_3D_FONT.generateShapes(char, 0.62);
+  if (!shapes || shapes.length === 0) return null;
+
+  const probeGeo = new THREE.ShapeGeometry(shapes);
+  probeGeo.computeBoundingBox();
+  const box = probeGeo.boundingBox;
+  probeGeo.dispose();
+  if (!box) return null;
+
+  const centerX = (box.min.x + box.max.x) / 2;
+  const baselineY = -0.24;
+  const spanW = Math.max(0.14, box.max.x - box.min.x);
+
+  const neonCurves = [];
+  for (const shape of shapes) {
+    const outer = dedupeContourPoints(shape.getSpacedPoints(34)).map(([x, y]) => [
+      x - centerX,
+      y + baselineY,
+    ]);
+    if (outer.length >= 3) {
+      neonCurves.push({ closed: true, pts: outer });
+    }
+    if (Array.isArray(shape.holes)) {
+      for (const hole of shape.holes) {
+        const inner = dedupeContourPoints(hole.getSpacedPoints(22)).map(([x, y]) => [
+          x - centerX,
+          y + baselineY,
+        ]);
+        if (inner.length >= 3) {
+          neonCurves.push({ closed: true, pts: inner });
+        }
+      }
+    }
+  }
+
+  return {
+    shapes,
+    centerX,
+    baselineY,
+    width: spanW + 0.03,
+    neonCurves,
+  };
 }
 
 /**
@@ -1459,11 +1527,13 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
     const chars = String(str || '').split('');
     if (chars.length === 0) return;
 
-    const GAP = 0.048;
+    const GAP = 0.055;
     const defs = chars.map((ch) => {
-      if (ch === ' ') return { ch, space: true, width: 0.30 };
-      const d = buildGlyphDef(ch);
-      return d ? { ch, def: d, width: d.width } : { ch, fallback: true, width: 0.50 };
+      if (ch === ' ') return { ch, space: true, width: 0.24 };
+      const d = buildUnifiedGlyphDef(ch);
+      if (d) return { ch, def: d, width: d.width };
+      const leg = buildGlyphDef(ch);
+      return leg ? { ch, def: leg, width: leg.width } : { ch, fallback: true, width: 0.44 };
     });
 
     const totalW =
@@ -1519,10 +1589,12 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
             bevelSegments: 3,
             curveSegments: 16,
           });
-          // Center only Z so typographic baseline stays aligned
+          // Center X around 0 and align typographic baseline + Z
           geo.computeBoundingBox();
           const cz = (geo.boundingBox.min.z + geo.boundingBox.max.z) / 2;
-          geo.translate(0, 0, -cz);
+          const dx = -(item.def.centerX || 0);
+          const dy = item.def.baselineY || 0;
+          geo.translate(dx, dy, -cz);
           geo.computeBoundingBox();
           frontZ = geo.boundingBox.max.z;
 
@@ -1532,11 +1604,11 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
           if (!hitMesh) hitMesh = mesh;
         });
 
-        // Glowing electric-cyan neon circuit traces seated right on the front face
+        // Glowing electric-cyan neon contour rim seated cleanly on the front face
         item.def.neonCurves.forEach((nc) => {
-          const tubeGeo = makeCurveTube(nc.pts, 0.0135, nc.closed, 36);
+          const tubeGeo = makeCurveTube(nc.pts, 0.0085, nc.closed, 44, 0.08);
           const tubeMesh = new THREE.Mesh(tubeGeo, neonMat);
-          tubeMesh.position.z = frontZ + 0.004;
+          tubeMesh.position.z = frontZ + 0.003;
           charSub.add(tubeMesh);
           dynamicDisposables.push(tubeGeo);
         });
