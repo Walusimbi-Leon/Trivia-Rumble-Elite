@@ -6,6 +6,12 @@ import { ZoomControls3DWidget } from '../zoom-controls-3d-widget/ZoomControls3DW
 import { applyZoomControls3DSize } from '../zoom-controls-3d-widget/zoom-controls-sizing.js';
 import { TriviaResult3DWidget } from '../trivia-result-3d-widget/TriviaResult3DWidget';
 import { applyTriviaResult3DSize } from '../trivia-result-3d-widget/trivia-result-sizing.js';
+import { QuestionNumber3DWidget } from '../question-number-3d-widget/QuestionNumber3DWidget';
+import { applyQuestionNumber3DSize } from '../question-number-3d-widget/question-number-sizing.js';
+import { HistoryWord3DWidget } from '../history-word-3d-widget/HistoryWord3DWidget';
+import { applyHistoryWord3DSize } from '../history-word-3d-widget/history-word-sizing.js';
+import { AnsweredWord3DWidget } from '../0-1-answered-word-3d-widget/AnsweredWord3DWidget';
+import { applyAnsweredWord3DSize } from '../0-1-answered-word-3d-widget/0-1-answered-word-sizing.js';
 import type { TriviaChallenge3DController } from '../trivia-challenge-3d-widget/trivia-challenge-3d';
 import type { TriviaResultStatus } from '../trivia-result-3d-widget/trivia-result-3d';
 
@@ -45,6 +51,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const slotContainerRef = useRef<HTMLDivElement | null>(null);
   const zoomSlotRef = useRef<HTMLDivElement | null>(null);
   const resultSlotRef = useRef<HTMLDivElement | null>(null);
+  const qNumSlotRef = useRef<HTMLDivElement | null>(null);
+  const catSlotRef = useRef<HTMLDivElement | null>(null);
+  const ansSlotRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<TriviaChallenge3DController | null>(null);
   const timeUpFiredRef = useRef(false);
   const onTimeUpRef = useRef(onTimeUp);
@@ -59,6 +68,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [zoomWebglLost, setZoomWebglLost] = useState(false);
   const [resultWebglLost, setResultWebglLost] = useState(false);
+  const [qNumWebglLost, setQNumWebglLost] = useState(false);
+  const [catWebglLost, setCatWebglLost] = useState(false);
+  const [ansWebglLost, setAnsWebglLost] = useState(false);
   const [resultVisible, setResultVisible] = useState(false);
 
   // Show the 3D Trivia Result widget for 3 seconds on reveal, then fade it away
@@ -73,6 +85,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     }, 3000);
     return () => window.clearTimeout(hideTimer);
   }, [revealed, slotInfo.slot]);
+
   const [fallbackRemainingSecs, setFallbackRemainingSecs] = useState(() =>
     Math.max(0, Math.ceil((slotInfo.slotEnd - (Date.now() + clockOffset)) / 1000))
   );
@@ -83,7 +96,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   );
   const maxTimerSeconds = Math.max(1, totalDurationMs / 1000);
 
-  // Sync 3D monitor, 3D result popup, and 3D zoom controls responsively using their dedicated sizing helpers
+  // Sync all 3D widgets responsively using their dedicated sizing helpers
   useEffect(() => {
     const wrapper = stageWrapperRef.current;
     if (!wrapper) return;
@@ -105,13 +118,28 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         const zoomH = Math.max(46, Math.round(zoomW * 0.285));
         applyZoomControls3DSize(zoomSlotRef.current, { width: zoomW, height: zoomH });
       }
+
+      const badgeH = availW < 480 ? 32 : 36;
+      const qNumW = Math.round(Math.min(144, Math.max(96, availW * 0.29)));
+      const catW = Math.round(Math.min(126, Math.max(82, availW * 0.25)));
+      const ansW = Math.round(Math.min(144, Math.max(96, availW * 0.29)));
+
+      if (qNumSlotRef.current) {
+        applyQuestionNumber3DSize(qNumSlotRef.current, { width: qNumW, height: badgeH });
+      }
+      if (catSlotRef.current) {
+        applyHistoryWord3DSize(catSlotRef.current, { width: catW, height: badgeH });
+      }
+      if (ansSlotRef.current) {
+        applyAnsweredWord3DSize(ansSlotRef.current, { width: ansW, height: badgeH });
+      }
     };
 
     updateSizes();
     const ro = new ResizeObserver(updateSizes);
     ro.observe(wrapper);
     return () => ro.disconnect();
-  }, []);
+  }, [question.category]);
 
   // Synchronize the 3D monitor timer directly to the server-calibrated slot deadline
   useEffect(() => {
@@ -189,25 +217,94 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     ? 'timeout'
     : 'wrong';
   const correctAnswerText = question.options[question.correctAnswer] || '...';
+  const answeredLabel = `${answeredCount}/${Math.max(1, liveCount)} Answered`;
 
   return (
-    <div className="flex flex-col gap-3 w-full">
-      {/* Quiet Unboxed Metadata Header */}
-      <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#a59ecc] px-1">
-        <div className="flex items-center gap-2 min-w-0 truncate">
-          <span className="text-white font-extrabold tracking-wide whitespace-nowrap">
-            Question {slotInfo.index}
-          </span>
+    <div className="flex flex-col gap-2 w-full">
+      {/* Compact Non-Interactive 3D Metadata Header (Question #, Category, Answered Count) */}
+      <div className="w-full max-w-[760px] mx-auto flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {!qNumWebglLost ? (
+            <div
+              ref={qNumSlotRef}
+              className="pointer-events-none select-none overflow-hidden shrink-0"
+              style={{ width: '144px', height: '36px' }}
+              aria-label={`Question ${slotInfo.index}`}
+            >
+              <QuestionNumber3DWidget
+                title="Question"
+                number={String(slotInfo.index)}
+                motionMode="nebula"
+                speed={1.0}
+                intensity={1.0}
+                background="transparent"
+                showStudioFloor={false}
+                enableOrbit={false}
+                enableInteractive={false}
+                enableSoundFeedback={false}
+                onContextLost={(lost) => setQNumWebglLost(lost)}
+              />
+            </div>
+          ) : (
+            <span className="text-white text-xs sm:text-sm font-extrabold tracking-wide whitespace-nowrap">
+              Question {slotInfo.index}
+            </span>
+          )}
+
           {question.category ? (
-            <>
-              <span aria-hidden="true" className="text-[#4a4273]">·</span>
-              <span className="text-[#9aa0c0] truncate">{question.category}</span>
-            </>
+            !catWebglLost ? (
+              <div
+                ref={catSlotRef}
+                className="pointer-events-none select-none overflow-hidden shrink-0"
+                style={{ width: '126px', height: '36px' }}
+                aria-label={question.category}
+              >
+                <HistoryWord3DWidget
+                  word={question.category}
+                  motionMode="nebula"
+                  speed={1.0}
+                  intensity={1.0}
+                  background="transparent"
+                  showStudioFloor={false}
+                  enableOrbit={false}
+                  enableInteractive={false}
+                  enableSoundFeedback={false}
+                  onContextLost={(lost) => setCatWebglLost(lost)}
+                />
+              </div>
+            ) : (
+              <span className="text-[#9aa0c0] text-xs sm:text-sm font-semibold truncate">
+                {question.category}
+              </span>
+            )
           ) : null}
         </div>
-        <span className="font-bold text-[#00f5ff] tabular-nums whitespace-nowrap shrink-0">
-          {answeredCount}/{Math.max(1, liveCount)} answered
-        </span>
+
+        {!ansWebglLost ? (
+          <div
+            ref={ansSlotRef}
+            className="pointer-events-none select-none overflow-hidden shrink-0"
+            style={{ width: '144px', height: '36px' }}
+            aria-label={answeredLabel}
+          >
+            <AnsweredWord3DWidget
+              word={answeredLabel}
+              motionMode="nebula"
+              speed={1.0}
+              intensity={1.0}
+              background="transparent"
+              showStudioFloor={false}
+              enableOrbit={false}
+              enableInteractive={false}
+              enableSoundFeedback={false}
+              onContextLost={(lost) => setAnsWebglLost(lost)}
+            />
+          </div>
+        ) : (
+          <span className="text-xs sm:text-sm font-bold text-[#00f5ff] tabular-nums whitespace-nowrap shrink-0">
+            {answeredCount}/{Math.max(1, liveCount)} answered
+          </span>
+        )}
       </div>
 
       {/* 3D Trivia Challenge Monitor + Compact 3D Result Pop-Up */}
