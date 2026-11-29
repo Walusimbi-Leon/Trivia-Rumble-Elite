@@ -1290,8 +1290,8 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
   const camX = options.enableOrbit ? -0.32 : 0;
   const camY = options.enableOrbit ? 0.12 : 0.04;
   const getFittedZ = (aspect) => {
-    const minDist = options.enableOrbit ? 6.8 : 2.75;
-    const fitSpan = Math.max(3.6, currentSpanX + 0.6);
+    const minDist = options.enableOrbit ? 6.8 : 2.85;
+    const fitSpan = Math.max(3.8, currentSpanX + 1.45);
     return Math.max(minDist, fitSpan / (0.61146 * Math.max(aspect, 0.72)));
   };
   const DEFAULT_CAM_POS = new THREE.Vector3(camX, camY, getFittedZ(width / height));
@@ -1309,6 +1309,9 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
+  if (!options.background || options.background === 'transparent') {
+    renderer.setClearColor(0x000000, 0);
+  }
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -1410,6 +1413,12 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
   reticleInner.position.set(0, -0.02, -0.52);
   emblemRoot.add(reticleInner);
   disposables.push(reticleTex, reticleMat, reticleGeo, reticleInnerMat, reticleInnerGeo);
+
+  if (!options.background || options.background === 'transparent') {
+    nebulaPlane.visible = false;
+    reticleOuter.visible = false;
+    reticleInner.visible = false;
+  }
 
   // Brushed Titanium Metal Material
   const metalTex = createTitaniumMetalTextures(maxAniso);
@@ -1583,9 +1592,10 @@ export function createHistoryWord3DWidget(container, userOptions = {}) {
     // Auto-fit overall scale if very long strings are entered
     const box = new THREE.Box3().setFromObject(textGroup);
     const spanX = box.max.x - box.min.x;
-    const fitScale = spanX > 5.15 ? 5.15 / spanX : 1.0;
+    const maxSpan = !options.enableOrbit ? 8.4 : 5.25;
+    const fitScale = spanX > maxSpan ? maxSpan / spanX : 1.0;
     textGroup.scale.setScalar(fitScale);
-    currentSpanX = Math.max(2.6, Math.min(5.6, spanX * fitScale));
+    currentSpanX = Math.max(2.6, spanX * fitScale);
     if (typeof DEFAULT_CAM_POS !== 'undefined') {
       const cw = container.clientWidth || width || 1;
       const ch = container.clientHeight || height || 1;

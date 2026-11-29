@@ -119,10 +119,17 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         applyZoomControls3DSize(zoomSlotRef.current, { width: zoomW, height: zoomH });
       }
 
-      const badgeH = availW < 480 ? 32 : 36;
-      const qNumW = Math.round(Math.min(144, Math.max(96, availW * 0.29)));
-      const catW = Math.round(Math.min(126, Math.max(82, availW * 0.25)));
-      const ansW = Math.round(Math.min(144, Math.max(96, availW * 0.29)));
+      const isWide = availW >= 540;
+      const badgeH = isWide ? 40 : 34;
+      const qNumW = isWide
+        ? Math.round(Math.min(230, availW * 0.3))
+        : Math.round(Math.min(210, Math.max(150, availW * 0.47)));
+      const catW = isWide
+        ? Math.round(Math.min(264, availW * 0.36))
+        : Math.round(Math.min(264, Math.max(185, availW * 0.68)));
+      const ansW = isWide
+        ? Math.round(Math.min(216, availW * 0.28))
+        : Math.round(Math.min(200, Math.max(145, availW * 0.45)));
 
       if (qNumSlotRef.current) {
         applyQuestionNumber3DSize(qNumSlotRef.current, { width: qNumW, height: badgeH });
@@ -221,14 +228,14 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   return (
     <div className="flex flex-col gap-2 w-full">
-      {/* Compact Non-Interactive 3D Metadata Header (Question #, Category, Answered Count) */}
-      <div className="w-full max-w-[760px] mx-auto flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      {/* Compact Transparent Non-Interactive 3D Metadata Header (Question #, Category, Answered Count) */}
+      <div className="w-full max-w-[760px] mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1 px-1">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 min-w-0">
           {!qNumWebglLost ? (
             <div
               ref={qNumSlotRef}
-              className="pointer-events-none select-none overflow-hidden shrink-0"
-              style={{ width: '144px', height: '36px' }}
+              className="pointer-events-none select-none overflow-hidden shrink-0 bg-transparent"
+              style={{ width: '230px', height: '40px' }}
               aria-label={`Question ${slotInfo.index}`}
             >
               <QuestionNumber3DWidget
@@ -255,8 +262,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             !catWebglLost ? (
               <div
                 ref={catSlotRef}
-                className="pointer-events-none select-none overflow-hidden shrink-0"
-                style={{ width: '126px', height: '36px' }}
+                className="pointer-events-none select-none overflow-hidden shrink-0 bg-transparent"
+                style={{ width: '264px', height: '40px' }}
                 aria-label={question.category}
               >
                 <HistoryWord3DWidget
@@ -283,8 +290,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         {!ansWebglLost ? (
           <div
             ref={ansSlotRef}
-            className="pointer-events-none select-none overflow-hidden shrink-0"
-            style={{ width: '144px', height: '36px' }}
+            className="pointer-events-none select-none overflow-hidden shrink-0 bg-transparent"
+            style={{ width: '216px', height: '40px' }}
             aria-label={answeredLabel}
           >
             <AnsweredWord3DWidget
