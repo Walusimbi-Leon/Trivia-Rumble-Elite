@@ -59,6 +59,20 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [zoomWebglLost, setZoomWebglLost] = useState(false);
   const [resultWebglLost, setResultWebglLost] = useState(false);
+  const [resultVisible, setResultVisible] = useState(false);
+
+  // Show the 3D Trivia Result widget for 3 seconds on reveal, then fade it away
+  useEffect(() => {
+    if (!revealed) {
+      setResultVisible(false);
+      return;
+    }
+    setResultVisible(true);
+    const hideTimer = window.setTimeout(() => {
+      setResultVisible(false);
+    }, 3000);
+    return () => window.clearTimeout(hideTimer);
+  }, [revealed, slotInfo.slot]);
   const [fallbackRemainingSecs, setFallbackRemainingSecs] = useState(() =>
     Math.max(0, Math.ceil((slotInfo.slotEnd - (Date.now() + clockOffset)) / 1000))
   );
@@ -232,16 +246,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               />
             </div>
 
-            {/* Compact 3D Result Plaque popping up from the 3D Trivia Monitor */}
+            {/* Compact 3D Result Plaque popping up for 3 seconds then fading out */}
             {!resultWebglLost && (
               <div
                 className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
-                aria-hidden={!revealed}
+                aria-hidden={!resultVisible}
               >
                 <div
                   ref={resultSlotRef}
-                  className={`pointer-events-none transition-opacity duration-150 drop-shadow-[0_14px_28px_rgba(0,0,0,0.6)] ${
-                    revealed ? 'opacity-100' : 'opacity-0'
+                  className={`pointer-events-none transition-opacity duration-500 ease-out drop-shadow-[0_14px_28px_rgba(0,0,0,0.6)] ${
+                    resultVisible ? 'opacity-100' : 'opacity-0'
                   }`}
                   style={{ width: '264px', height: '172px' }}
                 >
@@ -262,13 +276,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                         : 'Better luck next round'
                     }
                     resultKey={`${slotInfo.slot}-${myAnswer}-${revealed}`}
-                    visible={revealed}
+                    visible={resultVisible}
                     entranceMotion="popOut"
                     speed={1.0}
                     background="transparent"
                     showStudioFloor={false}
                     enableOrbit={false}
-                    enableSoundFeedback={!introActive && revealed}
+                    enableSoundFeedback={!introActive && revealed && resultVisible}
                     onContextLost={(lost) => setResultWebglLost(lost)}
                   />
                 </div>
@@ -314,7 +328,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         )}
 
         {/* Graceful 2D Outcome Banner ONLY when 3D WebGL is unavailable */}
-        {revealed && (webglUnavailable || resultWebglLost) && (
+        {revealed && resultVisible && (webglUnavailable || resultWebglLost) && (
           <div
             className={`w-full p-3 sm:p-3.5 rounded-xl text-center font-bold text-sm border transition-all ${
               isCorrectAnswer

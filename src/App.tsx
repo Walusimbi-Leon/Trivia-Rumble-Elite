@@ -11,7 +11,6 @@ import { dbRead, dbReadRange, dbWrite, dbUpdate } from './firebaseClient';
 import { Header } from './components/Header';
 import { QuestionCard } from './components/QuestionCard';
 import { Leaderboard } from './components/Leaderboard';
-import { LegalModal } from './components/LegalModal';
 import { SgssIntroVideo } from './sgss-intro-video/SgssIntroVideo';
 import { SupportDeveloper3DWidget } from './support-developer-3d-widget/SupportDeveloper3DWidget';
 import { applySupportDeveloper3DSize } from './support-developer-3d-widget/support-developer-sizing.js';
@@ -100,9 +99,6 @@ export default function App() {
   const [hasAnswered, setHasAnswered] = useState<boolean>(false);
   const [revealed, setRevealed] = useState<boolean>(false);
   const [lastGain, setLastGain] = useState<number>(0);
-
-  // Legal modal
-  const [legalModalType, setLegalModalType] = useState<'privacy' | 'terms' | null>(null);
 
   // Refs for smooth execution without unnecessary re-renders
   const meRef = useRef<Player>(me);
@@ -581,8 +577,8 @@ export default function App() {
     const syncSupportSize = () => {
       if (!supportSlotRef.current) return;
       const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
-      const w = vw < 480 ? 136 : 152;
-      const h = vw < 480 ? 76 : 84;
+      const w = vw < 480 ? 106 : 118;
+      const h = vw < 480 ? 62 : 68;
       applySupportDeveloper3DSize(supportSlotRef.current, { width: w, height: h });
     };
     syncSupportSize();
@@ -665,7 +661,7 @@ export default function App() {
       )}
     <div className="flex flex-col min-h-screen">
       {/* Top Navbar */}
-      <Header player={me} />
+      <Header />
 
       {/* Main Game Container */}
       <main className="flex-1 w-full max-w-[1100px] mx-auto px-4 py-4 md:py-6">
@@ -703,21 +699,7 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="py-5 px-4 text-xs text-[#9aa0c0] border-t border-[#2a2e4a]/50 flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-        <button
-          onClick={() => setLegalModalType('privacy')}
-          className="hover:text-white transition-colors cursor-pointer text-xs"
-        >
-          Privacy Policy
-        </button>
-        <span className="text-[#3d446b] select-none">·</span>
-        <button
-          onClick={() => setLegalModalType('terms')}
-          className="hover:text-white transition-colors cursor-pointer text-xs"
-        >
-          Terms of Service
-        </button>
-        <span className="text-[#3d446b] select-none">·</span>
+      <footer className="py-4 px-4 border-t border-[#2a2e4a]/50 flex items-center justify-center">
         {!supportWebglLost ? (
           <div
             ref={supportSlotRef}
@@ -731,7 +713,7 @@ export default function App() {
               }
             }}
             className="cursor-pointer rounded-xl overflow-hidden hover:brightness-110 active:scale-95 transition-transform"
-            style={{ width: '152px', height: '84px' }}
+            style={{ width: '118px', height: '68px' }}
           >
             <SupportDeveloper3DWidget
               motionMode="wave"
@@ -754,9 +736,6 @@ export default function App() {
           </button>
         )}
       </footer>
-
-      {/* Legal Modal */}
-      <LegalModal type={legalModalType} onClose={() => setLegalModalType(null)} />
     </div>
     </>
   );
